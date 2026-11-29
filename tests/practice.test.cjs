@@ -80,6 +80,14 @@ test('daily publisher selection features releases, rotates the archive and skips
     assert.equal(run('dailyEpisode(releases,new Date(2026,4,1))'),null);
 });
 
+test('only BBC-hosted recordings play on the page', () => {
+    const run = app();
+    assert.equal(run("lessonAudioUrl('https://open.live.bbc.co.uk/mediaselector/6/redir/p0x.mp3')"),'https://open.live.bbc.co.uk/mediaselector/6/redir/p0x.mp3');
+    assert.equal(run("lessonAudioUrl('https://podcasts.files.bbci.co.uk/p0x.mp3')"),'https://podcasts.files.bbci.co.uk/p0x.mp3');
+    for (const url of ['http://open.live.bbc.co.uk/a.mp3','https://bbc.co.uk.example.com/a.mp3','https://evilbbc.co.uk/a.mp3','javascript:alert(1)',null])
+        assert.equal(run('lessonAudioUrl(' + JSON.stringify(url) + ')'),null,String(url));
+});
+
 test('every curriculum utterance and scripted tutor cue has both accent recordings', () => {
     const run = app();
     const expected = run(`[

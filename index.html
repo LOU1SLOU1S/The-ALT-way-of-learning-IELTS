@@ -90,9 +90,12 @@
           <article class="listening-panel">
             <div class="feature-label"><i data-lucide="headphones"></i> Daily listening</div>
             <p class="byline" id="listen-source">British Council · LearnEnglish</p>
-            <h3><a id="listen-title" href="https://learnenglish.britishcouncil.org/free-resources/listening/b2/talk-about-motivation" target="_blank" rel="noopener">A talk about motivation</a></h3>
+            <h3 id="listen-title">A talk about motivation</h3>
+            <p class="lesson-summary" id="listen-summary" hidden></p>
             <p>Listen once for the main idea. Listen again and write down two expressions you could use.</p>
-            <a class="text-link" id="listen-link" href="https://learnenglish.britishcouncil.org/free-resources/listening/b2/talk-about-motivation" target="_blank" rel="noopener">Open listening lesson <i data-lucide="arrow-up-right"></i></a>
+            <audio class="lesson-audio" id="listen-audio" controls preload="none" hidden></audio>
+            <p class="lesson-status" id="listen-status" hidden>This recording didn’t load. You can still listen with the link below.</p>
+            <a class="text-link" id="listen-link" href="https://learnenglish.britishcouncil.org/free-resources/listening/b2/talk-about-motivation" target="_blank" rel="noopener" title="Opens in a new tab"><span id="listen-link-text">Listen on British Council LearnEnglish</span> <i data-lucide="arrow-up-right"></i></a>
           </article>
           <section class="reference-panel"><h2>Reference shelf</h2>
             <a href="https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test" target="_blank" rel="noopener"><span>IELTS Academic <small>Official sample questions and answer keys</small></span><i data-lucide="arrow-up-right"></i></a>
@@ -104,7 +107,7 @@
       </section>
         <section id="tab-reading" class="hidden space-y-4">
             <h1 class="section-title">Reading practice</h1>
-            <div class="source-reading"><span>Today’s transcript</span><a id="reading-lesson" href="https://learnenglish.britishcouncil.org/free-resources/listening/b2/talk-about-motivation" target="_blank" rel="noopener">A talk about motivation ↗</a></div>
+            <div class="source-reading"><span>Today’s transcript</span><a id="reading-lesson" href="https://learnenglish.britishcouncil.org/free-resources/listening/b2/talk-about-motivation" target="_blank" rel="noopener" title="Opens in a new tab">A talk about motivation ↗</a></div>
             <div class="study-tools bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
                 <div class="flex items-center space-x-3">
                     <select id="reading-passage-select" aria-label="Choose a reading exercise" onchange="loadPassage(this.value)" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm font-semibold rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2">
@@ -303,7 +306,7 @@
                     <button data-phrase-filter="SOCIAL" onclick="filterBritishCategory('SOCIAL')" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold">Social & Small Talk</button>
                 </div>
             </div>
-            <div hidden class="source-reading" id="phrase-lesson-panel"><span>BBC Learning English · Today’s expression</span><a id="phrase-lesson" target="_blank" rel="noopener"></a></div>
+            <div hidden class="source-reading" id="phrase-lesson-panel"><span>BBC Learning English · Today’s expression</span><strong id="phrase-lesson-title"></strong><audio class="lesson-audio" id="phrase-audio" controls preload="none" hidden></audio><a id="phrase-lesson" target="_blank" rel="noopener" title="Opens in a new tab"></a></div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="british-cards-container">
             </div>
         </section>

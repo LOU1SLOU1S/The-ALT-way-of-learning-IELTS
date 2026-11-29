@@ -17,6 +17,11 @@ let speechRequest = 0;
 let playingClip;
 let voiceContext;
 let playingBuffer;
+// Publisher recordings that play inside the study desk.
+const lessonAudios = [];
+function pauseLessonAudio(except) {
+    for (const audio of lessonAudios) if (audio !== except) audio.pause();
+}
 
 function displayTutor(input) {
     const card = input.closest('.tutor-card');
@@ -126,6 +131,7 @@ async function speakText(text, assignedClip) {
     if (typeof text !== 'string' || !text.trim()) return;
     const spoken = text.replace(/\[\s*_+\s*\]/g, 'blank').trim();
     stopTutorSpeech();
+    pauseLessonAudio();
     const request = speechRequest;
     const isCurrent = () => request === speechRequest;
     const status = message => { if (isCurrent()) byId('speech-status').textContent = message; };
@@ -266,7 +272,7 @@ function openDailyReading() {
 function switchTab(tabId) {
     refreshDay();
     const old = appState.activeTab;
-    if (tabId !== old) stopTutorSpeech();
+    if (tabId !== old) { stopTutorSpeech(); pauseLessonAudio(); }
     if (old === 'reading' && tabId !== old && appState.reading.timerInterval) toggleTimer();
     appState.activeTab = tabId;
     document.querySelectorAll('[data-tab]').forEach(btn => {
@@ -407,6 +413,18 @@ function episodeUrl(url, series) {
         url.startsWith('https://www.bbc.co.uk/learningenglish/english/features/' + series.path) &&
         /\/ep-[\w-]+$/.test(url);
 }
+// Only BBC-hosted recordings are played on the page.
+function lessonAudioUrl(url) {
+    return typeof url === 'string' && /^https:\/\/([\w-]+\.)*(bbc\.co\.uk|bbci\.co\.uk)\//.test(url) ? url : null;
+}
+function lessonSummary(description) {
+    const text = new DOMParser().parseFromString(description, 'text/html').body.textContent || '';
+    const plain = text.replace(/(https?:\/\/|www\.)\S+/gi, ' ').replace(/\s+/g, ' ');
+    const sentences = plain.match(/[^.!?]+[.!?]*/g) || [];
+    // Drop the feed's "For a transcript … visit" pointer; the link below the player covers it.
+    const summary = sentences.filter(s => !/\bvisit\b|\btranscript\b/i.test(s)).join('').trim();
+    return summary.length > 240 ? summary.slice(0, 240).replace(/\s+\S*$/, '') + '…' : summary;
+}
 function parseEpisodes(xml, series) {
     const feed = new DOMParser().parseFromString(xml, 'application/xml');
     const episodes = [];
@@ -419,7 +437,8 @@ function parseEpisodes(xml, series) {
         const published = Date.parse(item.querySelector('pubDate')?.textContent);
         if (!title || !url || seen.has(url) || !Number.isFinite(published)) continue;
         seen.add(url);
-        episodes.push({title,url,published});
+        const audio = lessonAudioUrl(item.querySelector('enclosure')?.getAttribute('url'));
+        episodes.push({title, url, published, audio, summary:lessonSummary(description)});
         if (episodes.length === 90) break;
     }
     if (!episodes.length) throw new Error('No BBC lessons available');
@@ -433,32 +452,71 @@ function dailyEpisode(episodes, now) {
     if (pool.length === 1 || calendarDay(new Date(pool[0].published)) === day) return pool[0];
     return pool[1 + day % (pool.length - 1)];
 }
+function setLessonAudio(audio, url) {
+    if ((audio.dataset.src || null) === (url || null)) return;
+    audio.pause();
+    audio.hidden = !url;
+    if (url) {
+        audio.src = audio.dataset.src = url;
+    } else {
+        delete audio.dataset.src;
+        audio.removeAttribute('src');
+        audio.load();
+    }
+}
 function showLesson(kind, episode, now) {
     if (kind === 'phrases') {
         const phrase = episode?.title || todays(appState.britishPhrases).phrase;
         byId('desk-phrase').textContent = '“' + phrase + '”';
         byId('phrase-lesson-panel').hidden = !episode;
+        setLessonAudio(byId('phrase-audio'), episode?.audio);
         if (episode) {
-            byId('phrase-lesson').textContent = phrase + ' ↗';
+            byId('phrase-lesson-title').textContent = phrase;
+            byId('phrase-lesson').textContent = (episode.audio ? 'Transcript on BBC' : 'Listen on BBC') + ' ↗';
             byId('phrase-lesson').href = episode.url;
         }
         return;
     }
     const chosen = episode || councilLessons[calendarDay(now) % councilLessons.length];
     byId('listen-title').textContent = chosen.title;
-    byId('listen-title').href = byId('listen-link').href = byId('reading-lesson').href = chosen.url;
+    byId('listen-summary').textContent = episode?.summary || '';
+    byId('listen-summary').hidden = !episode?.summary;
+    setLessonAudio(byId('listen-audio'), episode?.audio);
+    byId('listen-status').hidden = true;
+    byId('listen-link').href = byId('reading-lesson').href = chosen.url;
+    byId('listen-link-text').textContent = episode?.audio ? 'Transcript and quiz on BBC Learning English'
+        : episode ? 'Listen on BBC Learning English' : 'Listen on British Council LearnEnglish';
     byId('reading-lesson').textContent = (episode ? 'BBC Learning English' : 'British Council') + ' · ' + chosen.title + ' ↗';
     byId('listen-source').textContent = episode ? 'BBC Learning English · 6 Minute English' : 'British Council · LearnEnglish';
+}
+function initLessonAudio() {
+    for (const audio of [byId('listen-audio'), byId('phrase-audio')]) {
+        lessonAudios.push(audio);
+        audio.addEventListener('play', () => { stopTutorSpeech(); pauseLessonAudio(audio); });
+    }
+    byId('listen-audio').addEventListener('error', () => {
+        if (!byId('listen-audio').dataset.src) return;
+        byId('listen-audio').hidden = true;
+        byId('listen-status').hidden = false;
+        byId('listen-link-text').textContent = 'Listen on BBC Learning English';
+    });
+    byId('phrase-audio').addEventListener('error', () => {
+        if (!byId('phrase-audio').dataset.src) return;
+        byId('phrase-audio').hidden = true;
+        byId('phrase-lesson').textContent = 'Listen on BBC ↗';
+    });
 }
 const feedRequests = new Map();
 async function refreshFeed(kind) {
     const now = new Date();
     const day = calendarDay(now);
     const series = bbcSeries[kind];
-    const key = 'ielts_' + kind + '_feed';
+    const key = 'ielts_' + kind + '_feed_v2';
     let cache;
     try { cache = JSON.parse(localStorage.getItem(key)); } catch {}
-    const episodes = Array.isArray(cache?.episodes) ? cache.episodes.filter(e => e && typeof e.title === 'string' && episodeUrl(e.url,series) && Number.isFinite(e.published)) : [];
+    const episodes = Array.isArray(cache?.episodes) ? cache.episodes
+        .filter(e => e && typeof e.title === 'string' && episodeUrl(e.url,series) && Number.isFinite(e.published))
+        .map(e => ({...e, audio:lessonAudioUrl(e.audio), summary:typeof e.summary === 'string' ? e.summary : ''})) : [];
     showLesson(kind, dailyEpisode(episodes, now), now);
     if ((episodes.length && cache.day === day) || feedRequests.get(kind) === day) return;
     feedRequests.set(kind, day);
@@ -486,11 +544,27 @@ function applyHighlight(color) {
     const selection = window.getSelection();
     if (!selection.rangeCount || selection.isCollapsed) return;
     const range = selection.getRangeAt(0);
-    if (!byId('passage-text').contains(range.commonAncestorContainer)) return;
-    const span = document.createElement('span');
-    span.className = `highlight-${color}`;
-    span.appendChild(range.extractContents());
-    range.insertNode(span);
+    const passage = byId('passage-text');
+    if (!passage.contains(range.commonAncestorContainer)) return;
+    // Wrap each selected run of text on its own, so a selection across paragraphs keeps them separate.
+    const walker = document.createTreeWalker(passage, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!range.intersectsNode(node)) continue;
+        const start = node === range.startContainer ? range.startOffset : 0;
+        const end = node === range.endContainer ? range.endOffset : node.length;
+        if (start < end && node.data.slice(start, end).trim()) parts.push([node, start, end]);
+    }
+    for (let [node, start, end] of parts) {
+        if (end < node.length) node.splitText(end);
+        if (start > 0) node = node.splitText(start);
+        const span = document.createElement('span');
+        span.className = 'highlight-' + color;
+        node.replaceWith(span);
+        span.append(node);
+    }
+    selection.removeAllRanges();
 }
 
 function clearHighlight() {
@@ -501,18 +575,31 @@ function clearHighlight() {
         while (h.firstChild) parent.insertBefore(h.firstChild, h);
         parent.removeChild(h);
     });
+    container.normalize();
 }
 
 let selectedLookupWord = "";
+let lookupReady = false;
+let lookupTimer;
+// Selection events cover mouse, keyboard and touch selection alike.
 function setupTextSelectionLookup() {
-    const passageEl = document.getElementById('passage-text');
-    passageEl.onmouseup = function(e) {
-        const selection = window.getSelection().toString().trim();
-        if (selection.length > 2 && selection.length < 30 && !selection.includes(' ')) {
-            selectedLookupWord = selection.toLowerCase().replace(/[^a-z]/g, '');
-            showDictPopup(selectedLookupWord, e.clientX, e.clientY);
-        }
-    };
+    if (lookupReady) return;
+    lookupReady = true;
+    document.addEventListener('selectionchange', () => {
+        clearTimeout(lookupTimer);
+        lookupTimer = setTimeout(() => {
+            const selection = window.getSelection();
+            if (!selection.rangeCount || selection.isCollapsed) return;
+            const range = selection.getRangeAt(0);
+            if (!byId('passage-text').contains(range.commonAncestorContainer)) return;
+            const text = selection.toString().trim();
+            const word = text.toLowerCase().replace(/[^a-z]/g, '');
+            if (/\s/.test(text) || word.length < 3 || word.length > 30) return;
+            selectedLookupWord = word;
+            const box = range.getBoundingClientRect();
+            showDictPopup(word, box.left, box.bottom);
+        }, 350);
+    });
 }
 
 function showDictPopup(word, x, y) {
@@ -1156,25 +1243,26 @@ function downloadFromCloud() {
         if (!res.ok) throw new Error('Key not found or cloud unavailable');
         return res.json();
     })
-    .then(data => {
-        applyRestoredCloudState(data, rawKey);
-        showSyncFeedback('success', `Restored progress from key ${rawKey}.`);
-    })
-    .catch(err => {
-        const localSnap = localStorage.getItem('ielts_cloud_snapshot_' + rawKey);
-        if (localSnap) {
-            const data = JSON.parse(localSnap);
-            applyRestoredCloudState(data, rawKey);
-            showSyncFeedback('success', `Restored the copy of key ${rawKey} saved on this device.`);
-        } else {
-            showSyncFeedback('error', `No backup found for key ${rawKey}. Back up progress on your other device first.`);
-        }
+    .then(data => restoreBackup(data, rawKey, `Restored progress from key ${rawKey}.`), () => {
+        let local;
+        try { local = JSON.parse(localStorage.getItem('ielts_cloud_snapshot_' + rawKey)); } catch {}
+        if (local) restoreBackup(local, rawKey, `Restored the copy of key ${rawKey} saved on this device.`);
+        else showSyncFeedback('error', `No backup found for key ${rawKey}. Back up progress on your other device first.`);
     })
     .finally(() => {
         btn.innerHTML = orig;
         btn.disabled = false;
         icons();
     });
+}
+
+function restoreBackup(data, key, message) {
+    try {
+        applyRestoredCloudState(data, key);
+        showSyncFeedback('success', message);
+    } catch {
+        showSyncFeedback('error', 'This backup is incomplete or damaged, so nothing was changed.');
+    }
 }
 
 function applyRestoredCloudState(data, keyUsed) {
@@ -1227,7 +1315,8 @@ function exportBackupFile() {
     a.href = url;
     a.download = `the_alternative_way_of_learning_ielts_backup_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    // Some browsers start the download after click() returns.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function handleFileImport(e) {
@@ -1235,15 +1324,14 @@ function handleFileImport(e) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(evt) {
-        try {
-            const data = JSON.parse(evt.target.result);
-            applyRestoredCloudState(data, data.key || getOrCreateSyncKey());
-            showSyncFeedback('success', 'Backup imported.');
-        } catch (err) {
-            showSyncFeedback('error', 'This file isn’t a backup from this site.');
-        }
+        let data;
+        try { data = JSON.parse(evt.target.result); } catch {}
+        if (!data) showSyncFeedback('error', 'This file isn’t a backup from this site.');
+        else restoreBackup(data, typeof data.key === 'string' && /^[A-Z0-9]{6}$/.test(data.key) ? data.key : getOrCreateSyncKey(), 'Backup imported.');
     };
     reader.readAsText(file);
+    // Allow the same file to be chosen again.
+    e.target.value = '';
 }
 
 // ==========================================
@@ -1291,6 +1379,7 @@ function saveCustomWord(e) {
 
     appState.vocab.unshift(newEntry);
     saveState();
+    byId('form-add-word').reset();
     closeAddWordModal();
     renderVocabList();
     updateDashboardMetrics();
@@ -1301,10 +1390,17 @@ function saveCustomWord(e) {
 function checkUrlSyncOnLoad() {
     const urlParams = new URLSearchParams(window.location.search);
     const syncParam = urlParams.get('sync');
-    if (syncParam && syncParam.length === 6) {
-        document.getElementById('input-restore-key').value = syncParam;
-        downloadFromCloud();
-    }
+    if (syncParam === null) return;
+    // Drop the key from the address so a reload doesn't restore the old backup again.
+    urlParams.delete('sync');
+    const rest = urlParams.toString();
+    history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    const key = syncParam.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(key)) return;
+    if (!confirm(`Restore progress from sync key ${key}? This replaces the progress saved in this browser.`)) return;
+    openSyncModal();
+    byId('input-restore-key').value = key;
+    downloadFromCloud();
 }
 
 // Spacebar to flip flashcard
@@ -1321,6 +1417,7 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('DOMContentLoaded', () => {
     initTutorPicker();
+    initLessonAudio();
     updateAccentToggleUI();
     updateDashboardMetrics();
     scheduleMidnight();
