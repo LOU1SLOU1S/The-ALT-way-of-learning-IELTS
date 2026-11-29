@@ -8,7 +8,8 @@ function app() {
     const storage = new Map();
     const context = vm.createContext({
         localStorage: {getItem: key => storage.get(key) ?? null, setItem: (key,value) => storage.set(key,String(value))},
-        document: {addEventListener() {}}, window: {addEventListener() {}}
+        document: {addEventListener() {}}, window: {addEventListener() {}},
+        TextEncoder, TextDecoder, CompressionStream, DecompressionStream, Blob, Response, btoa, atob
     });
     const run = source => vm.runInContext(source,context);
     for (const file of ['curriculum.js', 'assets/tutor-audio/catalog.js', 'assets/tutor-lines.js', 'app.js']) run(fs.readFileSync(path.join(__dirname,'..',file),'utf8'));
@@ -86,6 +87,25 @@ test('only BBC-hosted recordings play on the page', () => {
     assert.equal(run("lessonAudioUrl('https://podcasts.files.bbci.co.uk/p0x.mp3')"),'https://podcasts.files.bbci.co.uk/p0x.mp3');
     for (const url of ['http://open.live.bbc.co.uk/a.mp3','https://bbc.co.uk.example.com/a.mp3','https://evilbbc.co.uk/a.mp3','javascript:alert(1)',null])
         assert.equal(run('lessonAudioUrl(' + JSON.stringify(url) + ')'),null,String(url));
+});
+
+test('a transfer link carries study history and custom words without a server', async () => {
+    const run = app();
+    run(`appState.vocab[0].repetitions = 6; appState.vocab[0].nextReview = '2027-03-04T00:00:00.000Z';
+        appState.vocab.push({id:'w_own', word:'book club', def:'a reading group', collocations:['join a book club'], dayUnlocked:1});`);
+    const payload = await run('encodeTransfer(progressSnapshot(true))');
+    assert.ok(payload.length < 4000, 'link payload is ' + payload.length + ' characters');
+    assert.equal(run(`transferPayload('https://example.org/#transfer=${payload}')`), payload);
+    const data = await run(`decodeTransfer('${payload}')`);
+    const deck = run('loadDeck')(data.vocab, new Date());
+    const first = run('appState.vocab[0]');
+    const restored = deck.find(w => w.id === first.id);
+    assert.equal(restored.repetitions, 6);
+    assert.equal(restored.nextReview, '2027-03-04T00:00:00.000Z');
+    assert.equal(restored.def, first.def);
+    assert.equal(deck.find(w => w.id === 'w_own').def, 'a reading group');
+    await assert.rejects(run(`decodeTransfer('${payload.slice(0, payload.length / 2)}')`));
+    assert.equal(run("transferPayload('https://example.org/?sync=ABCDEF')"), null);
 });
 
 test('every curriculum utterance and scripted tutor cue has both accent recordings', () => {

@@ -12,4 +12,6 @@ New words and examples you add use [Kokoro](https://huggingface.co/onnx-communit
 
 The recording script in `scripts/render-tutor-audio.py` builds the lesson catalogue and MP3s from the curriculum and tutor scripts. After changing only the tutor lines, use its `--lines-only` option with the voice model folder.
 
+To move progress to another device, open the sync window and create a transfer link. The deck and progress travel inside the link’s `#` fragment, which browsers never send to a server, so nothing is stored online. Anyone with the link can see that progress. **Export backup** and **Import backup** do the same with a file.
+
 Run the curriculum and progression checks with `node --test tests/practice.test.cjs`.

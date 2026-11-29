@@ -1111,165 +1111,132 @@ function switchQuizMode(mode) {
 }
 
 // ==========================================
-// 6-DIGIT CLOUD SYNC & BACKUP ENGINE
+// MOVING PROGRESS BETWEEN DEVICES
 // ==========================================
-function getOrCreateSyncKey() {
-    let key = localStorage.getItem('ielts_cloud_sync_key');
-    if (!key || key.length !== 6) {
-        key = generateRandom6DigitKey();
-        localStorage.setItem('ielts_cloud_sync_key', key);
-    }
-    return key;
-}
-
-function generateRandom6DigitKey() {
-    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-    let res = '';
-    for (let i = 0; i < 6; i++) {
-        res += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return res;
-}
-
-function regenerateSyncKey() {
-    const newKey = generateRandom6DigitKey();
-    localStorage.setItem('ielts_cloud_sync_key', newKey);
-    updateSyncModalUI();
-    showSyncFeedback('success', `New sync key: ${newKey}. Select Back up progress to use it.`);
-}
-
-function openSyncModal() {
-    updateSyncModalUI();
-    document.getElementById('modal-cloud-sync').classList.remove('hidden');
-    document.getElementById('modal-cloud-sync').classList.add('flex');
-    icons();
-}
-
-function closeSyncModal() {
-    document.getElementById('modal-cloud-sync').classList.add('hidden');
-    document.getElementById('modal-cloud-sync').classList.remove('flex');
-}
-
-function updateSyncModalUI() {
-    const key = getOrCreateSyncKey();
-    document.getElementById('display-sync-key').innerText = key;
-    const currentUrl = window.location.origin + window.location.pathname;
-    document.getElementById('input-sync-link').value = `${currentUrl}?sync=${key}`;
-}
-
-function showSyncFeedback(type, message) {
-    const el = document.getElementById('sync-feedback-msg');
-    el.className = `p-3 rounded-lg text-xs ${type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`;
-    el.textContent = message.replace(/<\/?strong>/g, '');
-    el.classList.remove('hidden');
-}
-
-function copySyncKey() {
-    const key = getOrCreateSyncKey();
-    navigator.clipboard.writeText(key).then(() => {
-        const btn = document.getElementById('btn-copy-sync-key');
-        btn.innerHTML = '<i data-lucide="check" class="w-4 h-4 text-emerald-600"></i>';
-        icons();
-        setTimeout(() => {
-            btn.innerHTML = '<i data-lucide="copy" class="w-4 h-4"></i>';
-            icons();
-        }, 2000);
-    });
-}
-
-function copySyncLink() {
-    const input = document.getElementById('input-sync-link');
-    input.select();
-    navigator.clipboard.writeText(input.value).then(() => {
-        const btn = document.getElementById('btn-copy-sync-link');
-        btn.innerText = 'Copied';
-        setTimeout(() => { btn.innerText = 'Copy link'; }, 2000);
-    });
-}
-
-function uploadToCloud() {
-    const key = getOrCreateSyncKey();
-    const payload = {
-        version: "5.3",
-        key: key,
-        timestamp: new Date().toISOString(),
-        vocab: appState.vocab,
+// Progress travels inside a link's #fragment, which browsers never send to a server,
+// or inside a backup file. Nothing is stored online.
+function progressSnapshot(compact) {
+    const builtIn = w => RAW_VOCABULARY_DB.some(v => v.id === w.id && v.word === w.word);
+    return {
+        version: 6,
+        exportDate: new Date().toISOString(),
+        // A link only needs the study history of built-in cards; the site supplies their content.
+        vocab: compact ? appState.vocab.map(w => builtIn(w)
+            ? {id:w.id, word:w.word, repetitions:w.repetitions, interval:w.interval, easeFactor:w.easeFactor, nextReview:w.nextReview}
+            : w) : appState.vocab,
         stats: appState.stats,
         activeDay: appState.activeDay,
         accent: currentAccent,
         tutor: currentTutor
     };
-
-    const btn = document.getElementById('btn-push-cloud');
-    const orig = btn.innerHTML;
-    btn.innerHTML = '<span>Backing up…</span>';
-    btn.disabled = true;
-
-    // Direct Key-Value Sync with public endpoint
-    fetch(`https://kvdb.io/6P1GzYx7oWk3q8J9yL2vNp/${key}`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    })
-    .then(res => {
-        if (!res.ok) throw new Error('Cloud response error');
-        showSyncFeedback('success', `Backed up. On your other device, enter ${key} to restore.`);
-    })
-    .catch(err => {
-        // Fallback store in local backup
-        localStorage.setItem('ielts_cloud_snapshot_' + key, JSON.stringify(payload));
-        showSyncFeedback('error', `The cloud backup failed, so your progress is saved on this device only. To move it, use Export backup (.json).`);
-    })
-    .finally(() => {
-        btn.innerHTML = orig;
-        btn.disabled = false;
-        icons();
-    });
 }
 
-function downloadFromCloud() {
-    const rawKey = document.getElementById('input-restore-key').value.trim().toUpperCase();
-    if (!rawKey || !/^[A-Z0-9]{6}$/.test(rawKey)) {
-        showSyncFeedback('error', 'Enter a 6-character sync key, letters and numbers only.');
+function bytesToBase64Url(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function base64UrlToBytes(text) {
+    return Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+}
+async function streamBytes(bytes, transform) {
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(transform)).arrayBuffer());
+}
+// "z" marks compressed JSON, "j" plain JSON for browsers without CompressionStream.
+async function encodeTransfer(data) {
+    const json = new TextEncoder().encode(JSON.stringify(data));
+    if (typeof CompressionStream === 'function') return 'z' + bytesToBase64Url(await streamBytes(json, new CompressionStream('deflate-raw')));
+    return 'j' + bytesToBase64Url(json);
+}
+async function decodeTransfer(text) {
+    const bytes = base64UrlToBytes(text.slice(1));
+    let json;
+    if (text[0] === 'z') json = await streamBytes(bytes, new DecompressionStream('deflate-raw'));
+    else if (text[0] === 'j') json = bytes;
+    else throw new Error('Unknown transfer format');
+    return JSON.parse(new TextDecoder().decode(json));
+}
+function transferPayload(text) {
+    return String(text ?? '').match(/#transfer=([zj][A-Za-z0-9_-]+)/)?.[1] || null;
+}
+
+function openSyncModal() {
+    byId('modal-sync').classList.remove('hidden');
+    byId('modal-sync').classList.add('flex');
+    icons();
+}
+
+function closeSyncModal() {
+    byId('modal-sync').classList.add('hidden');
+    byId('modal-sync').classList.remove('flex');
+}
+
+function showSyncFeedback(type, message) {
+    const el = byId('sync-feedback-msg');
+    el.className = `p-3 rounded-lg text-xs ${type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`;
+    el.textContent = message;
+    el.classList.remove('hidden');
+}
+
+async function createTransferLink() {
+    const link = location.origin + location.pathname + '#transfer=' + await encodeTransfer(progressSnapshot(true));
+    byId('input-transfer-link').value = link;
+    byId('transfer-link-area').hidden = false;
+    byId('btn-share-transfer').hidden = typeof navigator.share !== 'function';
+    showSyncFeedback('success', 'Link ready. Open it on your other device to copy this progress there.');
+    icons();
+}
+
+function copyTransferLink() {
+    const input = byId('input-transfer-link');
+    input.select();
+    navigator.clipboard.writeText(input.value).then(() => {
+        const label = byId('btn-copy-transfer').querySelector('span');
+        label.textContent = 'Copied';
+        setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+    }, () => showSyncFeedback('error', 'Couldn’t copy the link. Select it and copy it yourself.'));
+}
+
+function shareTransferLink() {
+    navigator.share({title:'My IELTS study progress', url:byId('input-transfer-link').value}).catch(() => {});
+}
+
+async function restoreFromTransferText(text) {
+    const payload = transferPayload(text);
+    if (!payload) {
+        showSyncFeedback('error', 'That isn’t a transfer link from this site.');
         return;
     }
-
-    const btn = document.getElementById('btn-pull-cloud');
-    const orig = btn.innerHTML;
-    btn.innerHTML = '<span>Restoring…</span>';
-    btn.disabled = true;
-
-    fetch(`https://kvdb.io/6P1GzYx7oWk3q8J9yL2vNp/${rawKey}`)
-    .then(res => {
-        if (!res.ok) throw new Error('Key not found or cloud unavailable');
-        return res.json();
-    })
-    .then(data => restoreBackup(data, rawKey, `Restored progress from key ${rawKey}.`), () => {
-        let local;
-        try { local = JSON.parse(localStorage.getItem('ielts_cloud_snapshot_' + rawKey)); } catch {}
-        if (local) restoreBackup(local, rawKey, `Restored the copy of key ${rawKey} saved on this device.`);
-        else showSyncFeedback('error', `No backup found for key ${rawKey}. Back up progress on your other device first.`);
-    })
-    .finally(() => {
-        btn.innerHTML = orig;
-        btn.disabled = false;
-        icons();
-    });
+    let data;
+    try { data = await decodeTransfer(payload); } catch {}
+    if (!data) showSyncFeedback('error', 'This link is incomplete or damaged, so nothing was changed. It may have been cut short when it was sent.');
+    else restoreBackup(data, 'Progress restored from the link.');
 }
 
-function restoreBackup(data, key, message) {
+function restoreFromPastedLink() {
+    const input = byId('input-restore-link');
+    if (!transferPayload(input.value)) {
+        showSyncFeedback('error', 'That isn’t a transfer link from this site.');
+        return;
+    }
+    if (!confirm('Restore the progress in this link? It replaces the progress saved in this browser.')) return;
+    restoreFromTransferText(input.value).then(() => { input.value = ''; });
+}
+
+function restoreBackup(data, message) {
     try {
-        applyRestoredCloudState(data, key);
+        applyRestoredCloudState(data);
         showSyncFeedback('success', message);
     } catch {
         showSyncFeedback('error', 'This backup is incomplete or damaged, so nothing was changed.');
     }
 }
 
-function applyRestoredCloudState(data, keyUsed) {
-    if (!Array.isArray(data?.vocab) || !data.stats || !data.vocab.every(w =>
-        w && typeof w.word === 'string' && typeof w.def === 'string' && Array.isArray(w.collocations) && w.collocations.every(c => typeof c === 'string')
-    )) throw new Error('Invalid vocabulary backup');
+function applyRestoredCloudState(data) {
+    if (!Array.isArray(data?.vocab) || !data.stats || !data.vocab.every(w => w && typeof w.word === 'string')) throw new Error('Invalid vocabulary backup');
     const now = new Date();
+    const vocab = loadDeck(data.vocab, now);
+    if (!vocab.every(w => typeof w.def === 'string' && Array.isArray(w.collocations) && w.collocations.every(c => typeof c === 'string'))) throw new Error('Invalid vocabulary backup');
     const savedDay = Number(data.activeDay || data.stats.activeDay || 1);
     const last = new Date(data.stats.lastStudyDate || now);
     if (!Number.isSafeInteger(savedDay) || savedDay < 1 || !Number.isFinite(last.getTime())) throw new Error('Invalid backup date');
@@ -1278,7 +1245,7 @@ function applyRestoredCloudState(data, keyUsed) {
     localStorage.setItem('ielts_manual_day_offset', String(day - 1));
     appState.activeDay = day;
     appState.stats = dailyStats(data.stats, now, day);
-    appState.vocab = loadDeck(data.vocab, now);
+    appState.vocab = vocab;
     appState.srsReviewQueue = [];
     closeSrsReview();
     if (['en-GB','en-US'].includes(data.accent)) setAccent(data.accent);
@@ -1288,7 +1255,6 @@ function applyRestoredCloudState(data, keyUsed) {
         localStorage.setItem('ielts_study_tutor', data.tutor);
         displayTutor(input);
     }
-    localStorage.setItem('ielts_cloud_sync_key', keyUsed);
     saveState();
     clearInterval(appState.reading.timerInterval);
     appState.reading.currentPassageId = null;
@@ -1299,17 +1265,7 @@ function applyRestoredCloudState(data, keyUsed) {
 }
 
 function exportBackupFile() {
-    const snapshot = {
-        version: "5.3",
-        key: getOrCreateSyncKey(),
-        exportDate: new Date().toISOString(),
-        vocab: appState.vocab,
-        stats: appState.stats,
-        activeDay: appState.activeDay,
-        accent: currentAccent,
-        tutor: currentTutor
-    };
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(progressSnapshot(false), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1327,7 +1283,7 @@ function handleFileImport(e) {
         let data;
         try { data = JSON.parse(evt.target.result); } catch {}
         if (!data) showSyncFeedback('error', 'This file isn’t a backup from this site.');
-        else restoreBackup(data, typeof data.key === 'string' && /^[A-Z0-9]{6}$/.test(data.key) ? data.key : getOrCreateSyncKey(), 'Backup imported.');
+        else restoreBackup(data, 'Backup imported.');
     };
     reader.readAsText(file);
     // Allow the same file to be chosen again.
@@ -1386,21 +1342,26 @@ function saveCustomWord(e) {
     alert(`Added “${word}” to your deck.`);
 }
 
-// Auto sync if URL parameter exists (?sync=XXXXXX)
-function checkUrlSyncOnLoad() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const syncParam = urlParams.get('sync');
-    if (syncParam === null) return;
-    // Drop the key from the address so a reload doesn't restore the old backup again.
-    urlParams.delete('sync');
-    const rest = urlParams.toString();
-    history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
-    const key = syncParam.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(key)) return;
-    if (!confirm(`Restore progress from sync key ${key}? This replaces the progress saved in this browser.`)) return;
+// Opening a transfer link restores it after asking. Old "?sync=" key links are explained and dropped.
+function checkTransferLink() {
+    const params = new URLSearchParams(location.search);
+    const oldKey = params.has('sync');
+    const payload = transferPayload(location.hash);
+    if (!oldKey && !payload) return;
+    // Clear the address so a reload or bookmark doesn't restore the same progress again.
+    params.delete('sync');
+    const rest = params.toString();
+    history.replaceState(null, '', location.pathname + (rest ? '?' + rest : ''));
     openSyncModal();
-    byId('input-restore-key').value = key;
-    downloadFromCloud();
+    if (!payload) {
+        showSyncFeedback('error', 'Sync keys no longer work. On your other device, open this window and create a transfer link instead.');
+        return;
+    }
+    if (!confirm('Restore the progress in this link? It replaces the progress saved in this browser.')) {
+        showSyncFeedback('error', 'Nothing was changed.');
+        return;
+    }
+    restoreFromTransferText('#transfer=' + payload);
 }
 
 // Spacebar to flip flashcard
@@ -1425,6 +1386,7 @@ window.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('focus', refreshDay);
     window.addEventListener('online', refreshPublisherLessons);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
-    checkUrlSyncOnLoad();
+    window.addEventListener('hashchange', checkTransferLink);
+    checkTransferLink();
     icons();
 });
