@@ -176,7 +176,7 @@
                 <div class="flex items-center space-x-3">
                     <div class="relative">
                         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-                        <input type="search" aria-label="Search vocabulary" id="vocab-search-input" oninput="filterVocabList()" placeholder="Search word, collocation, synonym..." class="pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:ring-indigo-500 focus:border-indigo-500 w-64">
+                        <input type="search" aria-label="Search vocabulary" id="vocab-search-input" oninput="filterVocabList()" placeholder="Search words, collocations or synonyms" class="pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:ring-indigo-500 focus:border-indigo-500 w-64">
                     </div>
                     <select aria-label="Vocabulary category" id="vocab-filter-category" onchange="filterVocabList()" class="bg-slate-50 border border-slate-300 rounded-xl text-xs py-2 px-3 focus:ring-indigo-500">
                         <option value="ALL">All categories</option>
@@ -236,7 +236,7 @@
                             </div>
                             <div>
                                 <div class="flex items-center justify-between">
-                                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Example Sentence (IELTS Academic Context):</h4>
+                                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Example sentence:</h4>
                                     <button onclick="speakExampleSentence()" class="text-indigo-300 hover:text-white text-xs flex items-center space-x-1">
                                         <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
                                         <span>Listen</span>
@@ -260,7 +260,7 @@
                     </div>
                     <div id="srs-btn-show" class="text-center">
                         <button onclick="revealSrsAnswer()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-lg transition-all">
-                            Show Answer & Collocations (Spacebar)
+                            Show answer (Space)
                         </button>
                     </div>
                     <div id="srs-rating-buttons" class="hidden grid grid-cols-4 gap-3">
@@ -365,7 +365,7 @@
                 <div id="quiz-builder-section" class="hidden space-y-6 max-w-3xl mx-auto">
                     <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-slate-700">Select Syntactic Pattern Puzzle:</span>
+                            <span class="text-xs font-bold text-slate-700">Pattern:</span>
                             <span class="text-xs text-indigo-600 font-bold" id="builder-index-label">Puzzle 1 of 6</span>
                         </div>
                         <div class="flex flex-wrap gap-1.5" id="builder-pattern-pills">
@@ -380,7 +380,7 @@
                             Choose the fragments in order. Select a placed fragment to remove it.
                         </div>
                         <div id="builder-drop-area" class="min-h-[70px] bg-white border-2 border-dashed border-slate-300 rounded-xl p-3 flex flex-wrap gap-2 items-center">
-                            <span class="text-slate-400 text-xs italic" id="builder-placeholder">Click tiles below to build the sentence in proper syntax...</span>
+                            <span class="text-slate-400 text-xs italic" id="builder-placeholder">Your sentence appears here.</span>
                         </div>
                         <div id="builder-bank-area" class="flex flex-wrap gap-2 pt-2">
                         </div>
@@ -406,8 +406,8 @@
                         <i data-lucide="cloud" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h3 class="font-bold text-slate-900 text-base">6-Character Cross-Device Cloud Sync</h3>
-                        <p class="text-xs text-slate-500">Sync vocabulary & progress across phone and laptop seamlessly.</p>
+                        <h3 class="font-bold text-slate-900 text-base">Sync between devices</h3>
+                        <p class="text-xs text-slate-500">Move your deck and progress to another phone or laptop.</p>
                     </div>
                 </div>
                 <button aria-label="Close sync settings" onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-600">
@@ -415,27 +415,27 @@
                 </button>
             </div>
             <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-                <span class="text-xs font-bold text-slate-700 block">Your Device's 6-Character Sync Key:</span>
+                <span class="text-xs font-bold text-slate-700 block">Your sync key</span>
                 <div class="flex items-center justify-between bg-white border border-slate-300 rounded-lg p-2.5">
                     <span class="font-mono text-xl font-extrabold text-indigo-700 tracking-wider" id="display-sync-key">------</span>
                     <div class="flex items-center space-x-1">
-                        <button onclick="copySyncKey()" id="btn-copy-sync-key" class="p-1.5 text-slate-500 hover:text-slate-800" title="Copy 6-character key">
+                        <button onclick="copySyncKey()" id="btn-copy-sync-key" class="p-1.5 text-slate-500 hover:text-slate-800" title="Copy key">
                             <i data-lucide="copy" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="regenerateSyncKey()" class="p-1.5 text-slate-500 hover:text-slate-800" title="Generate New Key">
+                        <button onclick="regenerateSyncKey()" class="p-1.5 text-slate-500 hover:text-slate-800" title="New key">
                             <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                         </button>
                     </div>
                 </div>
                 <button onclick="uploadToCloud()" id="btn-push-cloud" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg text-xs shadow-sm flex items-center justify-center space-x-1.5 transition-all">
                     <i data-lucide="upload-cloud" class="w-4 h-4"></i>
-                    <span>Push / Backup Current Progress to Cloud</span>
+                    <span>Back up progress</span>
                 </button>
             </div>
             <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-                <span class="text-xs font-bold text-slate-700 block">Restore on Another Device (Phone / Laptop):</span>
+                <span class="text-xs font-bold text-slate-700 block">Restore on another device</span>
                 <div class="flex items-center space-x-2">
-                    <input type="text" id="input-restore-key" maxlength="6" placeholder="Enter 6-Character Key" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-mono text-sm uppercase text-center font-bold tracking-widest focus:ring-sky-500">
+                    <input type="text" id="input-restore-key" maxlength="6" placeholder="6-character key" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-mono text-sm uppercase text-center font-bold tracking-widest focus:ring-sky-500">
                     <button onclick="downloadFromCloud()" id="btn-pull-cloud" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shadow-sm flex items-center space-x-1 shrink-0">
                         <i data-lucide="download-cloud" class="w-4 h-4"></i>
                         <span>Restore</span>
@@ -443,20 +443,20 @@
                 </div>
             </div>
             <div class="space-y-1.5">
-                <span class="text-xs font-bold text-slate-700 block">Direct URL Sync Link:</span>
+                <span class="text-xs font-bold text-slate-700 block">Sync link</span>
                 <div class="flex items-center space-x-1 bg-slate-50 p-1.5 rounded-lg border border-slate-200">
                     <input type="text" id="input-sync-link" readonly class="w-full bg-transparent border-none text-slate-600 text-[11px] font-mono focus:ring-0">
-                    <button onclick="copySyncLink()" id="btn-copy-sync-link" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded text-xs font-bold shrink-0">Copy Link</button>
+                    <button onclick="copySyncLink()" id="btn-copy-sync-link" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded text-xs font-bold shrink-0">Copy link</button>
                 </div>
             </div>
             <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
                 <button onclick="exportBackupFile()" class="text-indigo-600 hover:text-indigo-800 font-semibold flex items-center space-x-1">
                     <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                    <span>Export Backup (.json)</span>
+                    <span>Export backup (.json)</span>
                 </button>
                 <button onclick="document.getElementById('file-import-input').click()" class="text-slate-600 hover:text-slate-800 font-semibold flex items-center space-x-1">
                     <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
-                    <span>Import Backup File</span>
+                    <span>Import backup</span>
                 </button>
                 <input type="file" id="file-import-input" onchange="handleFileImport(event)" accept=".json" class="hidden">
             </div>
@@ -515,7 +515,7 @@
                     <input type="text" id="new-collocations" placeholder="e.g. corroborate evidence, corroborate findings, strongly corroborate" class="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg">
                 </div>
                 <div>
-                    <label for="new-example" class="block font-semibold text-slate-700 mb-1">Example Sentence (IELTS Context)</label>
+                    <label for="new-example" class="block font-semibold text-slate-700 mb-1">Example sentence</label>
                     <textarea id="new-example" rows="2" placeholder="e.g. Subsequent geological surveys corroborated the initial carbon dating hypotheses." class="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg"></textarea>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
@@ -540,7 +540,7 @@
             <span class="font-bold text-sm text-rose-400" id="dict-word">Word</span>
             <button onclick="closeDictPopup()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
         </div>
-        <p class="text-slate-300" id="dict-def">Loading definition...</p>
+        <p class="text-slate-300" id="dict-def">Loading definition…</p>
         <div id="dict-colloc" class="text-indigo-300 font-medium"></div>
         <button onclick="addSelectedWordToDeck()" class="w-full mt-2 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px] font-bold flex items-center justify-center space-x-1">
             <i data-lucide="plus" class="w-3 h-3"></i>

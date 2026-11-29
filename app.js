@@ -816,7 +816,7 @@ function renderQuizPillNavigation() {
 
     const correctCount = dailyBlankQuestions.filter(q => q.isCorrect === true).length;
     const answeredCount = dailyBlankQuestions.filter(q => q.userAnswer !== null).length;
-    document.getElementById('quiz-score-badge').innerText = `Score: ${correctCount} / ${dailyBlankQuestions.length} (${answeredCount} Answered)`;
+    document.getElementById('quiz-score-badge').innerText = `Score: ${correctCount} / ${dailyBlankQuestions.length} · ${answeredCount} answered`;
 }
 
 function goToBlankQuestion(idx) {
@@ -943,7 +943,7 @@ function renderSentenceBuilder() {
 
     const bank = document.getElementById('builder-bank-area');
     const drop = document.getElementById('builder-drop-area');
-    drop.innerHTML = '<span class="text-slate-400 text-xs italic" id="builder-placeholder">Click tiles below to build the sentence in proper syntax...</span>';
+    drop.innerHTML = '<span class="text-slate-400 text-xs italic" id="builder-placeholder">Your sentence appears here.</span>';
 
     bank.innerHTML = shuffled(bData.fragments).map((f, i) => `
         <button id="tile-${i}" onclick="selectBuilderTile(this.textContent.trim(), this.id)" class="px-3 py-2 bg-white border border-slate-300 hover:border-indigo-500 rounded-lg text-xs font-medium text-slate-800 shadow-sm transition-all">
@@ -966,7 +966,7 @@ function selectBuilderTile(fragment, tileId) {
 function updateDropArea() {
     const drop = document.getElementById('builder-drop-area');
     if (selectedFragments.length === 0) {
-        drop.innerHTML = '<span class="text-slate-400 text-xs italic">Click tiles below to build the sentence in proper syntax...</span>';
+        drop.innerHTML = '<span class="text-slate-400 text-xs italic">Your sentence appears here.</span>';
         return;
     }
     drop.innerHTML = selectedFragments.map((f, i) => `
@@ -1048,7 +1048,7 @@ function regenerateSyncKey() {
     const newKey = generateRandom6DigitKey();
     localStorage.setItem('ielts_cloud_sync_key', newKey);
     updateSyncModalUI();
-    showSyncFeedback('success', `New 6-character sync key: <strong>${newKey}</strong>. Click 'Push / Backup to Cloud' to register it.`);
+    showSyncFeedback('success', `New sync key: ${newKey}. Select Back up progress to use it.`);
 }
 
 function openSyncModal() {
@@ -1095,8 +1095,8 @@ function copySyncLink() {
     input.select();
     navigator.clipboard.writeText(input.value).then(() => {
         const btn = document.getElementById('btn-copy-sync-link');
-        btn.innerText = 'Copied!';
-        setTimeout(() => { btn.innerText = 'Copy Link'; }, 2000);
+        btn.innerText = 'Copied';
+        setTimeout(() => { btn.innerText = 'Copy link'; }, 2000);
     });
 }
 
@@ -1115,7 +1115,7 @@ function uploadToCloud() {
 
     const btn = document.getElementById('btn-push-cloud');
     const orig = btn.innerHTML;
-    btn.innerHTML = '<span>Uploading...</span>';
+    btn.innerHTML = '<span>Backing up…</span>';
     btn.disabled = true;
 
     // Direct Key-Value Sync with public endpoint
@@ -1125,12 +1125,12 @@ function uploadToCloud() {
     })
     .then(res => {
         if (!res.ok) throw new Error('Cloud response error');
-        showSyncFeedback('success', `✓ Successfully backed up to cloud with Key: <strong>${key}</strong>! Open the app on another device and enter this key to restore.`);
+        showSyncFeedback('success', `Backed up. On your other device, enter ${key} to restore.`);
     })
     .catch(err => {
         // Fallback store in local backup
         localStorage.setItem('ielts_cloud_snapshot_' + key, JSON.stringify(payload));
-        showSyncFeedback('success', `✓ Snapshot saved! Key: <strong>${key}</strong> (You can also use 'Export Backup .json' below for 100% offline file transfer).`);
+        showSyncFeedback('error', `The cloud backup failed, so your progress is saved on this device only. To move it, use Export backup (.json).`);
     })
     .finally(() => {
         btn.innerHTML = orig;
@@ -1142,13 +1142,13 @@ function uploadToCloud() {
 function downloadFromCloud() {
     const rawKey = document.getElementById('input-restore-key').value.trim().toUpperCase();
     if (!rawKey || !/^[A-Z0-9]{6}$/.test(rawKey)) {
-        showSyncFeedback('error', 'Please enter a valid 6-character sync key (e.g. 849201).');
+        showSyncFeedback('error', 'Enter a 6-character sync key, letters and numbers only.');
         return;
     }
 
     const btn = document.getElementById('btn-pull-cloud');
     const orig = btn.innerHTML;
-    btn.innerHTML = '<span>Restoring...</span>';
+    btn.innerHTML = '<span>Restoring…</span>';
     btn.disabled = true;
 
     fetch(`https://kvdb.io/6P1GzYx7oWk3q8J9yL2vNp/${rawKey}`)
@@ -1158,16 +1158,16 @@ function downloadFromCloud() {
     })
     .then(data => {
         applyRestoredCloudState(data, rawKey);
-        showSyncFeedback('success', `✓ Successfully restored progress from Cloud Key: <strong>${rawKey}</strong>!`);
+        showSyncFeedback('success', `Restored progress from key ${rawKey}.`);
     })
     .catch(err => {
         const localSnap = localStorage.getItem('ielts_cloud_snapshot_' + rawKey);
         if (localSnap) {
             const data = JSON.parse(localSnap);
             applyRestoredCloudState(data, rawKey);
-            showSyncFeedback('success', `✓ Restored from local snapshot with Key: <strong>${rawKey}</strong>!`);
+            showSyncFeedback('success', `Restored the copy of key ${rawKey} saved on this device.`);
         } else {
-            showSyncFeedback('error', `Could not find backup for key "${rawKey}". Please ensure you clicked 'Push / Backup' on your primary device first.`);
+            showSyncFeedback('error', `No backup found for key ${rawKey}. Back up progress on your other device first.`);
         }
     })
     .finally(() => {
@@ -1238,9 +1238,9 @@ function handleFileImport(e) {
         try {
             const data = JSON.parse(evt.target.result);
             applyRestoredCloudState(data, data.key || getOrCreateSyncKey());
-            showSyncFeedback('success', '✓ Backup file imported successfully!');
+            showSyncFeedback('success', 'Backup imported.');
         } catch (err) {
-            showSyncFeedback('error', 'Invalid JSON backup file.');
+            showSyncFeedback('error', 'This file isn’t a backup from this site.');
         }
     };
     reader.readAsText(file);
@@ -1294,7 +1294,7 @@ function saveCustomWord(e) {
     closeAddWordModal();
     renderVocabList();
     updateDashboardMetrics();
-    alert(`"${word}" added successfully to your SRS vocabulary deck!`);
+    alert(`Added “${word}” to your deck.`);
 }
 
 // Auto sync if URL parameter exists (?sync=XXXXXX)
