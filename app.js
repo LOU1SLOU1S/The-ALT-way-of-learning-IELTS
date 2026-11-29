@@ -1024,160 +1024,30 @@ function switchQuizMode(mode) {
 }
 
 // ==========================================
-// 6-DIGIT CLOUD SYNC & BACKUP ENGINE
+// BACKUP FILE EXPORT & IMPORT
 // ==========================================
-function getOrCreateSyncKey() {
-    let key = localStorage.getItem('ielts_cloud_sync_key');
-    if (!key || key.length !== 6) {
-        key = generateRandom6DigitKey();
-        localStorage.setItem('ielts_cloud_sync_key', key);
-    }
-    return key;
-}
-
-function generateRandom6DigitKey() {
-    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-    let res = '';
-    for (let i = 0; i < 6; i++) {
-        res += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return res;
-}
-
-function regenerateSyncKey() {
-    const newKey = generateRandom6DigitKey();
-    localStorage.setItem('ielts_cloud_sync_key', newKey);
-    updateSyncModalUI();
-    showSyncFeedback('success', `New 6-character sync key: <strong>${newKey}</strong>. Click 'Push / Backup to Cloud' to register it.`);
-}
-
-function openSyncModal() {
-    updateSyncModalUI();
-    document.getElementById('modal-cloud-sync').classList.remove('hidden');
-    document.getElementById('modal-cloud-sync').classList.add('flex');
+// Progress stays on this device. To move it, export a .json file and
+// import it on the other device. Nothing is sent to a server.
+function openBackupModal() {
+    document.getElementById('backup-feedback-msg').classList.add('hidden');
+    document.getElementById('modal-backup').classList.remove('hidden');
+    document.getElementById('modal-backup').classList.add('flex');
     icons();
 }
 
-function closeSyncModal() {
-    document.getElementById('modal-cloud-sync').classList.add('hidden');
-    document.getElementById('modal-cloud-sync').classList.remove('flex');
+function closeBackupModal() {
+    document.getElementById('modal-backup').classList.add('hidden');
+    document.getElementById('modal-backup').classList.remove('flex');
 }
 
-function updateSyncModalUI() {
-    const key = getOrCreateSyncKey();
-    document.getElementById('display-sync-key').innerText = key;
-    const currentUrl = window.location.origin + window.location.pathname;
-    document.getElementById('input-sync-link').value = `${currentUrl}?sync=${key}`;
-}
-
-function showSyncFeedback(type, message) {
-    const el = document.getElementById('sync-feedback-msg');
+function showBackupFeedback(type, message) {
+    const el = document.getElementById('backup-feedback-msg');
     el.className = `p-3 rounded-lg text-xs ${type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`;
-    el.textContent = message.replace(/<\/?strong>/g, '');
+    el.textContent = message;
     el.classList.remove('hidden');
 }
 
-function copySyncKey() {
-    const key = getOrCreateSyncKey();
-    navigator.clipboard.writeText(key).then(() => {
-        const btn = document.getElementById('btn-copy-sync-key');
-        btn.innerHTML = '<i data-lucide="check" class="w-4 h-4 text-emerald-600"></i>';
-        icons();
-        setTimeout(() => {
-            btn.innerHTML = '<i data-lucide="copy" class="w-4 h-4"></i>';
-            icons();
-        }, 2000);
-    });
-}
-
-function copySyncLink() {
-    const input = document.getElementById('input-sync-link');
-    input.select();
-    navigator.clipboard.writeText(input.value).then(() => {
-        const btn = document.getElementById('btn-copy-sync-link');
-        btn.innerText = 'Copied!';
-        setTimeout(() => { btn.innerText = 'Copy Link'; }, 2000);
-    });
-}
-
-function uploadToCloud() {
-    const key = getOrCreateSyncKey();
-    const payload = {
-        version: "5.3",
-        key: key,
-        timestamp: new Date().toISOString(),
-        vocab: appState.vocab,
-        stats: appState.stats,
-        activeDay: appState.activeDay,
-        accent: currentAccent,
-        tutor: currentTutor
-    };
-
-    const btn = document.getElementById('btn-push-cloud');
-    const orig = btn.innerHTML;
-    btn.innerHTML = '<span>Uploading...</span>';
-    btn.disabled = true;
-
-    // Direct Key-Value Sync with public endpoint
-    fetch(`https://kvdb.io/6P1GzYx7oWk3q8J9yL2vNp/${key}`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    })
-    .then(res => {
-        if (!res.ok) throw new Error('Cloud response error');
-        showSyncFeedback('success', `✓ Successfully backed up to cloud with Key: <strong>${key}</strong>! Open the app on another device and enter this key to restore.`);
-    })
-    .catch(err => {
-        // Fallback store in local backup
-        localStorage.setItem('ielts_cloud_snapshot_' + key, JSON.stringify(payload));
-        showSyncFeedback('success', `✓ Snapshot saved! Key: <strong>${key}</strong> (You can also use 'Export Backup .json' below for 100% offline file transfer).`);
-    })
-    .finally(() => {
-        btn.innerHTML = orig;
-        btn.disabled = false;
-        icons();
-    });
-}
-
-function downloadFromCloud() {
-    const rawKey = document.getElementById('input-restore-key').value.trim().toUpperCase();
-    if (!rawKey || !/^[A-Z0-9]{6}$/.test(rawKey)) {
-        showSyncFeedback('error', 'Please enter a valid 6-character sync key (e.g. 849201).');
-        return;
-    }
-
-    const btn = document.getElementById('btn-pull-cloud');
-    const orig = btn.innerHTML;
-    btn.innerHTML = '<span>Restoring...</span>';
-    btn.disabled = true;
-
-    fetch(`https://kvdb.io/6P1GzYx7oWk3q8J9yL2vNp/${rawKey}`)
-    .then(res => {
-        if (!res.ok) throw new Error('Key not found or cloud unavailable');
-        return res.json();
-    })
-    .then(data => {
-        applyRestoredCloudState(data, rawKey);
-        showSyncFeedback('success', `✓ Successfully restored progress from Cloud Key: <strong>${rawKey}</strong>!`);
-    })
-    .catch(err => {
-        const localSnap = localStorage.getItem('ielts_cloud_snapshot_' + rawKey);
-        if (localSnap) {
-            const data = JSON.parse(localSnap);
-            applyRestoredCloudState(data, rawKey);
-            showSyncFeedback('success', `✓ Restored from local snapshot with Key: <strong>${rawKey}</strong>!`);
-        } else {
-            showSyncFeedback('error', `Could not find backup for key "${rawKey}". Please ensure you clicked 'Push / Backup' on your primary device first.`);
-        }
-    })
-    .finally(() => {
-        btn.innerHTML = orig;
-        btn.disabled = false;
-        icons();
-    });
-}
-
-function applyRestoredCloudState(data, keyUsed) {
+function applyRestoredBackup(data) {
     if (!Array.isArray(data?.vocab) || !data.stats || !data.vocab.every(w =>
         w && typeof w.word === 'string' && typeof w.def === 'string' && Array.isArray(w.collocations) && w.collocations.every(c => typeof c === 'string')
     )) throw new Error('Invalid vocabulary backup');
@@ -1200,7 +1070,6 @@ function applyRestoredCloudState(data, keyUsed) {
         localStorage.setItem('ielts_study_tutor', data.tutor);
         displayTutor(input);
     }
-    localStorage.setItem('ielts_cloud_sync_key', keyUsed);
     saveState();
     clearInterval(appState.reading.timerInterval);
     appState.reading.currentPassageId = null;
@@ -1213,7 +1082,6 @@ function applyRestoredCloudState(data, keyUsed) {
 function exportBackupFile() {
     const snapshot = {
         version: "5.3",
-        key: getOrCreateSyncKey(),
         exportDate: new Date().toISOString(),
         vocab: appState.vocab,
         stats: appState.stats,
@@ -1228,22 +1096,53 @@ function exportBackupFile() {
     a.download = `the_alternative_way_of_learning_ielts_backup_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    showBackupFeedback('success', '✓ Backup file saved. Import it on another device to continue there.');
 }
 
 function handleFileImport(e) {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(evt) {
+        let data;
         try {
-            const data = JSON.parse(evt.target.result);
-            applyRestoredCloudState(data, data.key || getOrCreateSyncKey());
-            showSyncFeedback('success', '✓ Backup file imported successfully!');
+            data = JSON.parse(evt.target.result);
         } catch (err) {
-            showSyncFeedback('error', 'Invalid JSON backup file.');
+            showBackupFeedback('error', 'This file is not a valid backup (.json).');
+            return;
+        }
+        const when = Date.parse(data?.exportDate || data?.timestamp);
+        const from = Number.isFinite(when) ? ` from ${new Date(when).toLocaleString()}` : '';
+        const words = Array.isArray(data?.vocab) ? `${data.vocab.length} words, ` : '';
+        if (!confirm(`Replace the progress on this device with the backup${from} (${words}day ${Number(data?.activeDay) || '?'})? Your current progress here will be lost.`)) {
+            showBackupFeedback('error', 'Import cancelled. Your progress was not changed.');
+            return;
+        }
+        try {
+            applyRestoredBackup(data);
+            showBackupFeedback('success', '✓ Backup file imported successfully!');
+        } catch (err) {
+            showBackupFeedback('error', 'This file is not a valid backup. Your progress was not changed.');
         }
     };
     reader.readAsText(file);
+}
+
+// Cloud sync was removed. Clear its leftovers and ignore old ?sync= links.
+function retireCloudSync() {
+    localStorage.removeItem('ielts_cloud_sync_key');
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('ielts_cloud_snapshot_')) localStorage.removeItem(k);
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('sync')) {
+        url.searchParams.delete('sync');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+        openBackupModal();
+        showBackupFeedback('error', 'Sync links no longer work, and your progress was not changed. To move progress between devices, use Export Backup and Import Backup File.');
+    }
 }
 
 // ==========================================
@@ -1297,16 +1196,6 @@ function saveCustomWord(e) {
     alert(`"${word}" added successfully to your SRS vocabulary deck!`);
 }
 
-// Auto sync if URL parameter exists (?sync=XXXXXX)
-function checkUrlSyncOnLoad() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const syncParam = urlParams.get('sync');
-    if (syncParam && syncParam.length === 6) {
-        document.getElementById('input-restore-key').value = syncParam;
-        downloadFromCloud();
-    }
-}
-
 // Spacebar to flip flashcard
 document.addEventListener('keydown', (e) => {
     if (appState.activeTab === 'vocab' && !e.target.closest('input, textarea, select, button, a') && e.code === 'Space' && !document.getElementById('srs-review-card-area').classList.contains('hidden')) {
@@ -1328,6 +1217,6 @@ window.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('focus', refreshDay);
     window.addEventListener('online', refreshPublisherLessons);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
-    checkUrlSyncOnLoad();
+    retireCloudSync();
     icons();
 });

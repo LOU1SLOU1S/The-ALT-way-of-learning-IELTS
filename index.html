@@ -32,7 +32,7 @@
             <button id="btn-accent-gb" onclick="setAccent('en-GB')" aria-label="British English pronunciation">UK</button>
             <button id="btn-accent-us" onclick="setAccent('en-US')" aria-label="American English pronunciation">US</button>
           </div>
-          <button class="sync-button" onclick="openSyncModal()" aria-label="Sync and back up progress" title="Sync and back up progress"><i data-lucide="cloud"></i></button>
+          <button class="sync-button" onclick="openBackupModal()" aria-label="Back up or move progress" title="Back up or move progress"><i data-lucide="file-down"></i></button>
         </div>
       </div>
     </header>
@@ -398,69 +398,40 @@
             </div>
         </section>
     </main>
-    <div id="modal-cloud-sync" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div id="modal-backup" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5">
             <div class="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div class="flex items-center space-x-2">
                     <div class="p-2 bg-sky-100 text-sky-700 rounded-lg">
-                        <i data-lucide="cloud" class="w-5 h-5"></i>
+                        <i data-lucide="file-down" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h3 class="font-bold text-slate-900 text-base">6-Character Cross-Device Cloud Sync</h3>
-                        <p class="text-xs text-slate-500">Sync vocabulary & progress across phone and laptop seamlessly.</p>
+                        <h3 class="font-bold text-slate-900 text-base">Back Up &amp; Move Your Progress</h3>
+                        <p class="text-xs text-slate-500">Your vocabulary and progress are saved only in this browser.</p>
                     </div>
                 </div>
-                <button aria-label="Close sync settings" onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-600">
+                <button aria-label="Close backup settings" onclick="closeBackupModal()" class="text-slate-400 hover:text-slate-600">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
             <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-                <span class="text-xs font-bold text-slate-700 block">Your Device's 6-Character Sync Key:</span>
-                <div class="flex items-center justify-between bg-white border border-slate-300 rounded-lg p-2.5">
-                    <span class="font-mono text-xl font-extrabold text-indigo-700 tracking-wider" id="display-sync-key">------</span>
-                    <div class="flex items-center space-x-1">
-                        <button onclick="copySyncKey()" id="btn-copy-sync-key" class="p-1.5 text-slate-500 hover:text-slate-800" title="Copy 6-character key">
-                            <i data-lucide="copy" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="regenerateSyncKey()" class="p-1.5 text-slate-500 hover:text-slate-800" title="Generate New Key">
-                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-                <button onclick="uploadToCloud()" id="btn-push-cloud" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg text-xs shadow-sm flex items-center justify-center space-x-1.5 transition-all">
-                    <i data-lucide="upload-cloud" class="w-4 h-4"></i>
-                    <span>Push / Backup Current Progress to Cloud</span>
+                <span class="text-xs font-bold text-slate-700 block">Save a backup file</span>
+                <p class="text-xs text-slate-600">Downloads a .json file with your vocabulary deck, stats, current day, accent and tutor. Nothing is uploaded. Anyone who has the file can read your progress.</p>
+                <button onclick="exportBackupFile()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg text-xs shadow-sm flex items-center justify-center space-x-1.5 transition-all">
+                    <i data-lucide="file-down" class="w-4 h-4"></i>
+                    <span>Export Backup (.json)</span>
                 </button>
             </div>
             <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-                <span class="text-xs font-bold text-slate-700 block">Restore on Another Device (Phone / Laptop):</span>
-                <div class="flex items-center space-x-2">
-                    <input type="text" id="input-restore-key" maxlength="6" placeholder="Enter 6-Character Key" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-mono text-sm uppercase text-center font-bold tracking-widest focus:ring-sky-500">
-                    <button onclick="downloadFromCloud()" id="btn-pull-cloud" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shadow-sm flex items-center space-x-1 shrink-0">
-                        <i data-lucide="download-cloud" class="w-4 h-4"></i>
-                        <span>Restore</span>
-                    </button>
-                </div>
-            </div>
-            <div class="space-y-1.5">
-                <span class="text-xs font-bold text-slate-700 block">Direct URL Sync Link:</span>
-                <div class="flex items-center space-x-1 bg-slate-50 p-1.5 rounded-lg border border-slate-200">
-                    <input type="text" id="input-sync-link" readonly class="w-full bg-transparent border-none text-slate-600 text-[11px] font-mono focus:ring-0">
-                    <button onclick="copySyncLink()" id="btn-copy-sync-link" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded text-xs font-bold shrink-0">Copy Link</button>
-                </div>
-            </div>
-            <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
-                <button onclick="exportBackupFile()" class="text-indigo-600 hover:text-indigo-800 font-semibold flex items-center space-x-1">
-                    <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                    <span>Export Backup (.json)</span>
-                </button>
-                <button onclick="document.getElementById('file-import-input').click()" class="text-slate-600 hover:text-slate-800 font-semibold flex items-center space-x-1">
-                    <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+                <span class="text-xs font-bold text-slate-700 block">Restore on this or another device (phone / laptop)</span>
+                <p class="text-xs text-slate-600">Copy the backup file to the device, then import it. You'll be asked to confirm first, because importing replaces the progress on that device.</p>
+                <button onclick="document.getElementById('file-import-input').click()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shadow-sm flex items-center justify-center space-x-1.5 transition-all">
+                    <i data-lucide="file-up" class="w-4 h-4"></i>
                     <span>Import Backup File</span>
                 </button>
-                <input type="file" id="file-import-input" onchange="handleFileImport(event)" accept=".json" class="hidden">
+                <input type="file" id="file-import-input" onchange="handleFileImport(event)" accept=".json,application/json" class="hidden">
             </div>
-            <div id="sync-feedback-msg" class="hidden p-3 rounded-lg text-xs"></div>
+            <div id="backup-feedback-msg" class="hidden p-3 rounded-lg text-xs"></div>
         </div>
     </div>
     <div id="modal-add-word" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">

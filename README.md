@@ -10,6 +10,8 @@ Choose Nyx, Roxy, Selene or Ivy on the study desk. Hear the tutor’s greeting, 
 
 New words and examples you add use [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) to generate the same tutor’s voice on your device. First use downloads roughly 116 MB of voice software plus a small profile for each tutor and accent you try. The browser can reuse these downloads while its cache is available. Vocabulary cards also link to Cambridge Dictionary’s UK and US pronunciation references.
 
+Progress is saved only in your browser. To back it up or move it to another device, use **Export Backup (.json)** and **Import Backup File** in the backup menu. Importing asks for confirmation before it replaces the progress on that device. Nothing is uploaded.
+
 The recording script in `scripts/render-tutor-audio.py` builds the lesson catalogue and MP3s from the curriculum and tutor scripts. After changing only the tutor lines, use its `--lines-only` option with the voice model folder.
 
 Run the curriculum and progression checks with `node --test tests/practice.test.cjs`.
